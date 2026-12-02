@@ -1,5 +1,3 @@
-import datetime as dt
-
 from pwdlib import PasswordHash
 from sqlalchemy import Row
 from sqlalchemy import func
@@ -95,7 +93,7 @@ class CredentialService:
                 user_id=user_id,
                 email=user_credentials_in.email,
                 password_hash=password_hash,
-                email_verified_at=dt.datetime.now(dt.UTC),
+                email_verified_at=None,
             ),
         )
 
@@ -179,3 +177,43 @@ class CredentialService:
             )
             if result.scalar_one_or_none() is None:
                 raise PasswordChangeConflictError
+
+    async def confirm_email(
+        self,
+        user_id: int,
+        email: str,
+    ) -> bool:
+        async with self.session.begin():
+            active_user_exists = (
+                select(
+                    User.id,
+                )
+                .where(
+                    User.id == PasswordCredential.user_id,
+                    User.deleted_at.is_(None),
+                )
+                .exists()
+            )
+
+            stmt = (
+                update(
+                    PasswordCredential,
+                )
+                .where(
+                    PasswordCredential.user_id == user_id,
+                    PasswordCredential.email == email,
+                    PasswordCredential.email_verified_at.is_(None),
+                    active_user_exists,
+                )
+                .values(
+                    email_verified_at=func.now(),
+                )
+                .returning(
+                    PasswordCredential.user_id,
+                )
+            )
+
+            result = await self.session.execute(stmt)
+            confirmed_user_id = result.scalar_one_or_none()
+
+        return confirmed_user_id is not None
