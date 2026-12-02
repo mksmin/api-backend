@@ -71,9 +71,9 @@ async def require_auth_csrf(
         submitted = form.get("token_key")
 
     expected = csrf_token_for(claims["jti"])
-    if (
-        not isinstance(submitted, str)
-        or not hmac.compare_digest(submitted.encode(), expected.encode())
+    if not isinstance(submitted, str) or not hmac.compare_digest(
+        submitted.encode(),
+        expected.encode(),
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

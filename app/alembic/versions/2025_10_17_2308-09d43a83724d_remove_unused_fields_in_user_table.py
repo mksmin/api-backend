@@ -146,8 +146,7 @@ def downgrade() -> None:
             sa.BIGINT(),
             autoincrement=False,
             nullable=True,
-            comment="ID заявки из внешнего сервиса регистраций "
-            "(например, Yandex.Form)",
+            comment="ID заявки из внешнего сервиса регистраций (например, Yandex.Form)",
         ),
     )
     op.add_column(
