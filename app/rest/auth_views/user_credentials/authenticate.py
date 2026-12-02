@@ -9,6 +9,8 @@ from fastapi.requests import Request
 from fastapi.responses import JSONResponse
 from fastapi_csrf_protect import CsrfProtect
 
+from app_exceptions.exceptions import EmailNotConfirmedError
+from app_exceptions.exceptions import UserUnavailableError
 from auth import jwt_helper
 from auth.redirects import safe_login_redirect
 from config import settings
@@ -41,19 +43,25 @@ async def authenticate_user(
     redirect_path = safe_login_redirect(redirect_url)
 
     await csrf_protect.validate_csrf(request)
+    try:
+        user = await crud_service.user_credential.authenticate_user(
+            user_credentials,
+        )
 
-    user = await crud_service.user_credential.authenticate_user(
-        user_credentials,
-    )
-
-    if user is None:
+    except UserUnavailableError:
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
             content={
-                "message": "User not found!",
+                "message": "Invalid email or password",
             },
         )
-
+    except EmailNotConfirmedError:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "detail": "email_not_confirmed",
+            },
+        )
     jwt_token = await jwt_helper.sign_jwt_token(user.id)
     response = JSONResponse(
         status_code=status.HTTP_200_OK,

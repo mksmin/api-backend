@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app_exceptions.exceptions import CredentialAlreadyExistsError
+from app_exceptions.exceptions import EmailNotConfirmedError
 from app_exceptions.exceptions import InvalidCurrentPasswordError
 from app_exceptions.exceptions import PasswordChangeConflictError
 from app_exceptions.exceptions import UserUnavailableError
@@ -31,7 +32,7 @@ class CredentialService:
     async def authenticate_user(
         self,
         credentials: LoginCredentialsForm,
-    ) -> User | None:
+    ) -> User:
         stmt = (
             select(
                 User,
@@ -50,22 +51,26 @@ class CredentialService:
             await self.session.execute(stmt)
         ).one_or_none()
         if row is None:
-            return None
+            raise UserUnavailableError
 
         user: User = row[0]
         credential: PasswordCredential = row[1]
 
         if user.deleted_at is not None:
-            return None
-        if credential.email_verified_at is None:
-            return None
+            raise UserUnavailableError
 
         valid = await run_in_threadpool(
             passwords.verify,
             credentials.password,
             credential.password_hash,
         )
-        return user if valid else None
+        if not valid:
+            raise UserUnavailableError
+
+        if credential.email_verified_at is None:
+            raise EmailNotConfirmedError
+
+        return user
 
     async def create_user_credentials(
         self,
