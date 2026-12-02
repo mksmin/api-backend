@@ -18,9 +18,9 @@ api-backend:
     echo: false
     echo_pool: false
 
-#  bots:
-#    bot_1_name:
-#      redirect_path: /profile
+  #  bots:
+  #    bot_1_name:
+  #      redirect_path: /profile
 
   log:
     mode: info
@@ -49,3 +49,7 @@ api-backend:
 
   tg:
     widget_bot_id: 123456
+
+  email_confirmation:
+    base_url: http://localhost:8000
+    token_ttl_seconds: 3600
