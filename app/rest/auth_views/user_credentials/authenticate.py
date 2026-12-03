@@ -12,6 +12,8 @@ from fastapi_csrf_protect import CsrfProtect
 from app_exceptions.exceptions import EmailNotConfirmedError
 from app_exceptions.exceptions import UserUnavailableError
 from auth import jwt_helper
+from auth.pending_email_confirmation import clear_pending_email_confirmation
+from auth.pending_email_confirmation import start_pending_email_confirmation
 from auth.redirects import safe_login_redirect
 from config import settings
 from core.crud import GetCRUDService
@@ -43,6 +45,8 @@ async def authenticate_user(
     redirect_path = safe_login_redirect(redirect_url)
 
     await csrf_protect.validate_csrf(request)
+    clear_pending_email_confirmation(request)
+
     try:
         user = await crud_service.user_credential.authenticate_user(
             user_credentials,
@@ -55,13 +59,18 @@ async def authenticate_user(
                 "message": "Invalid email or password",
             },
         )
-    except EmailNotConfirmedError:
+    except EmailNotConfirmedError as exc:
+        start_pending_email_confirmation(
+            request=request,
+            user_id=exc.user_id,
+        )
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={
                 "detail": "email_not_confirmed",
             },
         )
+
     jwt_token = await jwt_helper.sign_jwt_token(user.id)
     response = JSONResponse(
         status_code=status.HTTP_200_OK,

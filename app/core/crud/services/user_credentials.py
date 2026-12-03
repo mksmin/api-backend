@@ -68,7 +68,9 @@ class CredentialService:
             raise UserUnavailableError
 
         if credential.email_verified_at is None:
-            raise EmailNotConfirmedError
+            raise EmailNotConfirmedError(
+                user_id=user.id,
+            )
 
         return user
 

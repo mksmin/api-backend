@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from fastapi_csrf_protect import CsrfProtect
 
 from auth.csrf_helper import require_auth_csrf
+from auth.pending_email_confirmation import clear_pending_email_confirmation
 from config import settings
 
 router = APIRouter()
@@ -38,5 +39,6 @@ async def logout(
         samesite="lax",
     )
     request.session.pop("_csrf", None)
+    clear_pending_email_confirmation(request)
     csrf_protect.unset_csrf_cookie(response)
     return response
