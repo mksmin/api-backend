@@ -59,3 +59,12 @@ class InvalidCurrentPasswordError(Exception): ...
 
 
 class PasswordChangeConflictError(Exception): ...
+
+
+class EmailNotConfirmedError(Exception):
+    def __init__(
+        self,
+        user_id: int,
+    ) -> None:
+        super().__init__("Email not confirmed")
+        self.user_id = user_id

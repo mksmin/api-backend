@@ -11,6 +11,7 @@ from pydantic_settings import YamlConfigSettingsSource
 from config.auth_bots import AuthBots
 from config.auth_bots import BotsEnum
 from config.database import DatabaseConfig
+from config.email_confirmation import EmailConfirmationConfig
 from config.log import LoggerConfig
 from config.rabbitmq import RabbitMQConfig
 from config.s3 import S3Config
@@ -124,6 +125,7 @@ class Settings(BaseSettings):
     secrets: SecretsConfig
     s3: S3Config
     tg: TelegramAuthConfig
+    email_confirmation: EmailConfirmationConfig
 
 
 settings = Settings()

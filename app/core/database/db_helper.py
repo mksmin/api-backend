@@ -17,6 +17,7 @@ class DatabaseHelper:
         echo: bool = False,
         echo_pool: bool = False,
         pool_size: int = 5,
+        *,
         max_overflow: int = 10,
         pool_timeout: int = 30,
         pool_recycle: int = 1800,  # Пересоздавать соединения каждые 30 минут
