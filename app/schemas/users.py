@@ -30,6 +30,7 @@ class UserReadSchema(UserBase):
     """
 
     uuid: UUID
+    avatar_s3_key: str | None = None
     created_at: datetime
 
 
@@ -40,6 +41,7 @@ class UserSchema(UserBase):
 
     id: int
     uuid: UUID
+    avatar_s3_key: str | None = None
     created_at: datetime
     deleted_at: datetime | None = None
 

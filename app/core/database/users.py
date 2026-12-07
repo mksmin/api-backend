@@ -47,6 +47,10 @@ class User(IntIdMixin, TimestampsMixin, Base):
         nullable=True,
         comment="Никнейм",
     )
+    avatar_s3_key: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
 
     def __repr__(self) -> str:
         return f"<User(id={self.id})>"
