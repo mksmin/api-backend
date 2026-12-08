@@ -3,12 +3,15 @@ import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import Annotated
 
 from aiobotocore.session import get_session
 from botocore.exceptions import ClientError
 from fastapi import Depends
-from types_aiobotocore_s3.client import S3Client
+
+if TYPE_CHECKING:
+    from types_aiobotocore_s3.client import S3Client
 
 from app_exceptions.exceptions import FailedToUploadS3FileError
 from config import settings
@@ -40,7 +43,7 @@ class S3Service:
         self.session = get_session()
 
     @asynccontextmanager
-    async def get_client(self) -> AsyncGenerator[S3Client]:
+    async def get_client(self) -> AsyncGenerator["S3Client"]:
         async with self.session.create_client(
             "s3",
             aws_access_key_id=self.config.aws_access_key_id,
@@ -54,6 +57,8 @@ class S3Service:
         file_bytes: bytes,
         file_ext: str = "jpg",
         target_dir: str | None = None,
+        *,
+        content_type: str = "application/octet-stream",
     ) -> str:
         filename = f"{uuid.uuid4()}.{file_ext.lower()}"
         object_key = f"{target_dir.rstrip('/')}/{filename}" if target_dir else filename
@@ -65,6 +70,7 @@ class S3Service:
                 await client.put_object(
                     Bucket=self.bucket_name,
                     Key=object_key,
+                    ContentType=content_type,
                     Body=file_bytes,
                 )
         except ClientError as e:

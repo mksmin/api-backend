@@ -62,6 +62,7 @@ class SecretsConfig(BaseModel):
 
 class TelegramAuthConfig(BaseModel):
     widget_bot_id: int
+    avatar_proxy_url: SecretStr | None = None
 
 
 class Settings(BaseSettings):

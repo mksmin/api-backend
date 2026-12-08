@@ -56,3 +56,15 @@ class UserService:
             return UserSchema.model_validate(user)
         except ValidationError as e:
             raise UserNotFoundError from e
+
+    async def set_avatar_if_missing(
+        self,
+        user_id: int,
+        object_key: str,
+    ) -> bool:
+        updated = await self.manager.set_avatar_if_missing(
+            user_id,
+            object_key,
+        )
+        await self.session.commit()
+        return updated

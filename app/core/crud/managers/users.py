@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.crud.managers.base import BaseCRUDManager
@@ -52,3 +53,26 @@ class UserManager(BaseCRUDManager[User]):
         user_tg_id: int,
     ) -> User | None:
         return await self._get_by("tg_id", user_tg_id)
+
+    async def set_avatar_if_missing(
+        self,
+        user_id: int,
+        object_key: str,
+    ) -> bool:
+        stmt = (
+            update(
+                self.model,
+            )
+            .where(
+                self.model.id == user_id,
+                self.model.avatar_s3_key.is_(None),
+            )
+            .values(
+                avatar_s3_key=object_key,
+            )
+            .returning(
+                self.model.id,
+            )
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none() is not None
