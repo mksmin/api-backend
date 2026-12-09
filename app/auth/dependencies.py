@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app_exceptions import InvalidPayloadError
 from app_exceptions import InvalidSignatureError
+from app_exceptions.exceptions import TelegramOIDCUnavailableError
 from auth import jwt_helper
 from auth.auth_service import AuthService
 from auth.verifiers.base import AuthPayload
@@ -67,6 +68,14 @@ async def _auth_tg_dep(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid signature",
         ) from e
+    except TelegramOIDCUnavailableError as exc:
+        log.warning(
+            "Could not load Telegram OIDC signing keys",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram login is temporarily unavailable",
+        ) from exc
 
     jwt_token = await jwt_helper.sign_jwt_token(user.id)
     log.info(

@@ -1,15 +1,20 @@
-import json
+from json import JSONDecodeError
 from typing import Any
 from typing import TypedDict
 
 import aiohttp
 import jwt
-from jwt import ExpiredSignatureError
-from jwt import InvalidIssuerError
-from jwt import PyJWKClient
+from aiohttp_socks import ProxyConnectionError
+from aiohttp_socks import ProxyConnector
+from aiohttp_socks import ProxyError
+from aiohttp_socks import ProxyTimeoutError
+from jwt import InvalidTokenError
+from jwt import PyJWKSet
+from jwt import PyJWKSetError
 from pydantic import HttpUrl
 
 from app_exceptions import InvalidSignatureError
+from app_exceptions.exceptions import TelegramOIDCUnavailableError
 from auth.verifiers.base import AuthStrategy
 from auth.verifiers.base import TelegramOIDCPayload
 from config import settings
@@ -38,6 +43,48 @@ class TelegramOIDCVerifier(AuthStrategy[TelegramOIDCPayload]):
             oid_server=oid_server,
         )
 
+    async def _get_jwks(self) -> PyJWKSet:
+        proxy = settings.tg.avatar_proxy_url
+        try:
+            connector = (
+                ProxyConnector.from_url(
+                    proxy.get_secret_value(),
+                    rdns=True,
+                )
+                if proxy is not None
+                else None
+            )
+            async with (
+                aiohttp.ClientSession(
+                    connector=connector,
+                    timeout=aiohttp.ClientTimeout(total=10),
+                ) as session,
+                session.get(self._tg_jwks_uri) as response,
+            ):
+                response.raise_for_status()
+                data = await response.json()
+            if not isinstance(
+                data,
+                dict,
+            ):
+                message = "Telegram returned an invalid key set"
+                raise TelegramOIDCUnavailableError(message)
+
+            jwks = PyJWKSet.from_dict(data)
+        except (
+            aiohttp.ClientError,
+            ProxyConnectionError,
+            ProxyError,
+            ProxyTimeoutError,
+            TimeoutError,
+            JSONDecodeError,
+            PyJWKSetError,
+        ) as exc:
+            message = "Could not load Telegram signing keys"
+            raise TelegramOIDCUnavailableError(message) from exc
+
+        return jwks
+
     async def verify(
         self,
         payload: TelegramOIDCPayload,
@@ -46,34 +93,29 @@ class TelegramOIDCVerifier(AuthStrategy[TelegramOIDCPayload]):
         client_id = str(config.client_id)
         tg_access_key = payload.id_token
 
-        if not config.client_id:
-            error_msg = "client_id is required"
-            raise ValueError(error_msg)
-
-        async with aiohttp.ClientSession() as session:
-            response = await session.get(self._tg_jwks_uri)
-            oid_specs = json.loads(await response.text())
-            keys_algs = oid_specs.get("id_token_signing_alg_values_supported")
-
-        jwk_client = PyJWKClient(self._tg_jwks_uri)
-        signing_key = jwk_client.get_signing_key_from_jwt(tg_access_key)
-
         try:
+            kid = jwt.get_unverified_header(tg_access_key)["kid"]
+            jwks = await self._get_jwks()
+            signing_key = jwks[kid]
             user_data = jwt.decode(
                 tg_access_key,
                 key=signing_key,
-                algorithms=keys_algs,
+                algorithms=[
+                    signing_key.algorithm_name,
+                ],
                 audience=client_id,
                 issuer=self._oid_server,
             )
-        except ExpiredSignatureError:
-            error_msg = "JWT token has expired"
-            raise InvalidSignatureError(error_msg) from None
-        except InvalidIssuerError:
-            error_msg = "JWT token has invalid issuer"
-            raise InvalidSignatureError(error_msg) from None
-        else:
-            return self.map_to_user(user_data)
+        except (
+            InvalidTokenError,
+            KeyError,
+        ) as exc:
+            message = "Invalid Telegram ID token"
+            raise InvalidSignatureError(message) from exc
+
+        return self.map_to_user(
+            user_data,
+        )
 
     @classmethod
     def map_to_user(

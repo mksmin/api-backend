@@ -68,3 +68,6 @@ class EmailNotConfirmedError(Exception):
     ) -> None:
         super().__init__("Email not confirmed")
         self.user_id = user_id
+
+
+class TelegramOIDCUnavailableError(AuthBaseError): ...
