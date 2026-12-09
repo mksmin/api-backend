@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Annotated
 
+from aiobotocore.config import AioConfig
 from aiobotocore.session import get_session
 from botocore.exceptions import ClientError
 from fastapi import Depends
@@ -49,6 +50,9 @@ class S3Service:
             aws_access_key_id=self.config.aws_access_key_id,
             aws_secret_access_key=self.config.aws_secret_access_key,
             endpoint_url=self.config.endpoint_url,
+            config=AioConfig(
+                signature_version="s3v4",
+            ),
         ) as client:
             yield client
 
@@ -86,6 +90,20 @@ class S3Service:
         if not base_url.endswith("/"):
             base_url += "/"
         return f"{base_url}{self.bucket_name}/{object_name}"
+
+    async def get_presigned_url(
+        self,
+        object_key: str,
+    ) -> str:
+        async with self.get_client() as client:
+            return await client.generate_presigned_url(
+                "get_object",
+                Params={
+                    "Bucket": self.bucket_name,
+                    "Key": object_key,
+                },
+                ExpiresIn=3600,
+            )
 
     async def delete_file(
         self,

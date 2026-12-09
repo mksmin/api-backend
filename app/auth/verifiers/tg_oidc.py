@@ -88,5 +88,6 @@ class TelegramOIDCVerifier(AuthStrategy[TelegramOIDCPayload]):
             last_name=last_name,
             tg_id=payload.get("id"),
             username=payload.get("preferred_username"),
+            photo_url=payload.get("picture"),
         )
         return payload
